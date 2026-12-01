@@ -167,6 +167,11 @@ h1{background:linear-gradient(100deg,#2E3F66 0%,#2E3F66 40%,#8FA6CC 50%,#2E3F66 
 @keyframes eq{0%,100%{height:2px}50%{height:8px}}
 .mus.off{opacity:.7}.mus.off .bars{display:none}.mus.off::after{content:'';position:absolute;width:26px;height:2px;background:#F1E7D6;transform:rotate(-45deg)}
 .mus svg{margin-top:-6px}
+.mus.nudge{animation:nudge 1.2s ease-in-out infinite;width:auto;padding:0 18px 0 14px;border-radius:999px;gap:8px}
+.mus.nudge::before{content:"Toca para escuchar";font:600 13px Montserrat,sans-serif;order:2}
+.mus.nudge .bars{display:none}.mus.nudge svg{margin:0}
+@keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.mus.off.nudge::after{display:none}
 </style>
 </head>
 <body class="locked">
@@ -518,15 +523,32 @@ const Music = (() => {
 })();
 {
   const mb = document.getElementById("mus");
-  let player = null, ready = false, usingYT = false, playing = false;
+  let player = null, ready = false, opened = false, playing = false;
+  const play = () => {
+    if (!ready) return;
+    try { player.unMute(); player.setVolume(100); player.playVideo(); } catch (e) {}
+  };
+  const check = () => setTimeout(() => {
+    let ok = false;
+    try { ok = player && player.getPlayerState() === 1 && !player.isMuted(); } catch (e) {}
+    mb.classList.toggle("nudge", !ok);
+  }, 2500);
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player("yt", {
       videoId: "vGJTaP6anOU",
-      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, loop: 1, playlist: "vGJTaP6anOU" },
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, loop: 1, playlist: "vGJTaP6anOU", autoplay: 1, mute: 1 },
       events: {
-        onReady: () => { ready = true; },
-        onStateChange: e => { playing = e.data === 1; mb.classList.toggle("off", !playing); },
-        onError: () => { ready = false; }
+        onReady: () => {
+          ready = true;
+          try { player.mute(); player.playVideo(); } catch (e) {}
+          if (opened) { try { player.seekTo(0, true); } catch (e) {} play(); check(); }
+        },
+        onStateChange: e => {
+          playing = e.data === 1;
+          let muted = true; try { muted = player.isMuted(); } catch (err) {}
+          mb.classList.toggle("off", !(playing && !muted));
+          if (playing && !muted) mb.classList.remove("nudge");
+        }
       }
     });
   };
@@ -535,19 +557,16 @@ const Music = (() => {
   document.head.appendChild(tag);
 
   document.getElementById("env").addEventListener("click", () => {
-    if (ready) {
-      try { player.unMute(); player.setVolume(80); player.playVideo(); usingYT = true; mb.hidden = false; return; } catch (e) {}
-    }
-    if (Music.start()) mb.hidden = false;
+    opened = true; mb.hidden = false;
+    if (ready) { try { player.seekTo(0, true); } catch (e) {} play(); }
+    check();
   }, { once: true });
 
   mb.addEventListener("click", () => {
-    if (usingYT) {
-      if (playing) player.pauseVideo(); else player.playVideo();
-    } else {
-      const on = Music.toggle();
-      mb.classList.toggle("off", !on);
-    }
+    if (!ready) return;
+    let muted = true; try { muted = player.isMuted(); } catch (e) {}
+    if (playing && !muted) player.pauseVideo(); else play();
+    mb.classList.remove("nudge");
   });
 }
 </script>
