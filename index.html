@@ -265,10 +265,6 @@ h1{background:linear-gradient(100deg,#2E3F66 0%,#2E3F66 40%,#8FA6CC 50%,#2E3F66 
   <p class="note" style="text-align:center">Por favor confírmanos antes del <b>domingo 6 de diciembre</b> y elige tu plato para coordinar con el restaurante.</p>
   <form id="f" novalidate>
     <div>
-      <label for="fam">Tu nombre o familia</label>
-      <input type="text" id="fam" placeholder="Ej. Familia Pérez" autocomplete="name" required>
-    </div>
-    <div>
       <label id="lblA">¿Asistirás?</label>
       <div class="choice" role="radiogroup" aria-labelledby="lblA">
         <label><input type="radio" name="a" value="si" checked> Sí, asistiré</label>
@@ -371,13 +367,18 @@ document.getElementById("add").onclick = addGuest;
 
 const toggle = () => {
   const yes = document.querySelector("input[name=a]:checked").value === "si";
-  guests.style.display = yes ? "flex" : "none";
+  [...guests.children].forEach((g, i) => {
+    g.style.display = (yes || i === 0) ? "" : "none";
+    g.querySelector(".gd").parentElement.style.display = yes ? "" : "none";
+    g.querySelector(".head").style.display = yes ? "" : "none";
+  });
   document.getElementById("add").style.display = yes ? "inline-flex" : "none";
 };
 document.querySelectorAll("input[name=a]").forEach(r => r.onchange = toggle);
 
 function buildText(){
-  const fam = document.getElementById("fam").value.trim();
+  const first = guests.children[0];
+  const fam = first ? first.querySelector(".gn").value.trim() : "";
   const yes = document.querySelector("input[name=a]:checked").value === "si";
   const msg = document.getElementById("msg").value.trim();
   let t = `*Confirmación – Family Celebration Lunch (16/12)*\n${fam}\n`;
@@ -386,7 +387,7 @@ function buildText(){
     t += `Asistiremos (${rows.length || 1} persona${rows.length > 1 ? "s" : ""})\n`;
     rows.forEach(([n,d], i) => t += `${i+1}. ${n || "(sin nombre)"} — ${d || "plato por elegir"}\n`);
   } else {
-    t += `No podremos asistir\n`;
+    t += `No podré asistir\n`;
   }
   if (msg) t += `\nMensaje: ${msg}`;
   return t;
@@ -398,7 +399,8 @@ document.getElementById("add").addEventListener("click", refresh);
 guests.addEventListener("click", () => setTimeout(refresh));
 refresh();
 was.forEach(wa => wa.addEventListener("click", e => {
-  if (!document.getElementById("fam").value.trim()) { e.preventDefault(); document.getElementById("fam").focus(); return; }
+  const n1 = guests.children[0] && guests.children[0].querySelector(".gn");
+  if (n1 && !n1.value.trim()) { e.preventDefault(); n1.focus(); return; }
   refresh();
   document.getElementById("thanks").style.display = "block";
 }));
